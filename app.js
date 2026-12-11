@@ -175,7 +175,7 @@ function renderHome() {
     const chips = STAFF.filter(s => s.desk[r.id]).map(s => {
       const [x, y] = s.desk[r.id];
       return `<button class="chip ${isBusy(s.id) ? 'busy' : ''}" style="left:${x}%;top:${y}%"
-        onclick="openRoom('${r.id}')" aria-label="${s.name}">
+      onclick="openRoom('${r.id}', '${s.id}')" aria-label="${s.name}">
         <img src="${img('p',s.id)}" alt=""><span class="dot"></span></button>`;
     }).join('');
     return hot + chips;
@@ -184,7 +184,7 @@ function renderHome() {
   const groups = ROOMS.map(r => {
     const people = STAFF.filter(s => s.room === r.id || s.desk[r.id]);
     const rows = people.map(s => `
-      <button class="who" onclick="openRoom('${r.id}')">
+      <button class="who" onclick="openRoom('${r.id}', '${s.id}')">
         <img class="av" src="${img('p',s.id)}" alt="">
         <div><div class="nm">${s.name}</div><div class="rl">${s.title} · ${s.me ? 'موجود' : (isBusy(s.id) ? 'مشغولة' : 'متاحة')}</div></div>
         <span class="go">‹</span>
@@ -221,7 +221,7 @@ function renderTabs(active) {
 /* ---------- الراوتر ---------- */
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
-  if (h.startsWith('r/')) return openRoom(h.slice(2));
+  if (h.startsWith('r/')) { const id = h.slice(2); return openRoom(id, id); }
   closeRoom(true);
   if (h === 'board') return renderBoard();
   if (h === 'admin') return renderAdmin();
@@ -236,15 +236,15 @@ let CUR = null;      // الموظفة الحالية
 let TYPING = null;   // بانتظار رد الموظفة
 let roomTimer = null;
 
-function openRoom(roomId) {
+function openRoom(roomId, empId) {
   let room = ROOM(roomId);
   if (!room) {                       // رابط بالموظفة بدل الغرفة
     const s = EMP(roomId);
-    if (s && s.desk) { const rid = Object.keys(s.desk)[0]; room = ROOM(rid); roomId = rid; }
+    if (s && s.desk) { empId = empId || s.id; const rid = Object.keys(s.desk)[0]; room = ROOM(rid); roomId = rid; }
   }
   if (!room) return;
   const people = STAFF.filter(s => s.desk[roomId]);
-  const emp = people.find(p => !p.me) || people[0];
+  const emp = (empId && people.find(p => p.id === empId)) || people.find(p => p.me) || people.find(p => !p.me) || people[0];
   if (!emp) return;
   CUR = emp;
 
