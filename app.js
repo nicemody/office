@@ -132,6 +132,11 @@ function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch
 const IMGS = window.IMG || {};
 function officeSrc() { return IMGS['office'] || 'assets/office.jpg'; }
 function img(kind, id) { return IMGS[kind + '-' + id] || ('assets/' + kind + '-' + id + '.jpg'); }
+// إطار الموظفة في الغرفة: نصّها العلوي، ولو مش موجود نرجع للصورة الكاملة
+function figSrc(id, mode) {
+  if (mode) { const v = IMGS['f-' + id + '-' + mode]; if (v) return v; }
+  return IMGS['f-' + id] || IMGS['s-' + id] || ('assets/s-' + id + '.jpg');
+}
 
 const EMP = id => STAFF.find(s => s.id === id);
 const ROOM = id => ROOMS.find(r => r.id === id);
@@ -228,6 +233,7 @@ window.addEventListener('hashchange', route);
 /* الغرفة: الدخول، الوقوف، المحادثة */
 const STILL = new URLSearchParams(location.search).has('still');
 let CUR = null;      // الموظفة الحالية
+let TYPING = null;   // بانتظار رد الموظفة
 let roomTimer = null;
 
 function openRoom(roomId) {
@@ -249,7 +255,7 @@ function openRoom(roomId) {
   office.style.transition = 'none';
   office.style.transform = 'translate(0,0) scale(1)';
   $('#veil').classList.remove('on');
-  $('#figure').classList.remove('up');
+  $('#figWrap').classList.remove('up');
   $('#bubble').classList.remove('on');
   $('#chatPanel').classList.remove('on');
 
@@ -260,7 +266,7 @@ function openRoom(roomId) {
   const s = (vw / rw) * 0.9;
   const tx = vw / 2 - s * cx, ty = vh * 0.20 - s * cy;
 
-  $('#figure').src = img('s', emp.id);
+  $('#figure').src = figSrc(emp.id);
   $('#rvName').textContent = emp.name;
   $('#rvRole').textContent = emp.title + ' · ' + room.name;
   $('#bubble').textContent = emp.greet;
@@ -273,7 +279,7 @@ function openRoom(roomId) {
       office.style.transition = 'transform .62s cubic-bezier(.22,.61,.36,1)';
       office.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
       $('#veil').classList.add('on');
-      step(() => { $('#figure').classList.add('up'); playGreet(emp); }, 170);
+      step(() => { $('#figWrap').classList.add('up'); startBlink(emp); playGreet(emp); }, 170);
       step(() => { $('#bubble').classList.add('on'); }, 430);
       step(() => { $('#chatPanel').classList.add('on'); }, 560);
     });
@@ -288,10 +294,70 @@ function closeRoom(fromRoute) {
   const rv = $('#room');
   if (!rv.classList.contains('on')) return;
   rv.classList.remove('on'); rv.setAttribute('aria-hidden', 'true');
-  $('#figure').classList.remove('up'); $('#bubble').classList.remove('on'); $('#chatPanel').classList.remove('on');
+  $('#figWrap').classList.remove('up'); $('#bubble').classList.remove('on'); $('#chatPanel').classList.remove('on'); stopBlink();
   $('#veil').classList.remove('on');
   stopAudio();
   if (!fromRoute && location.hash.startsWith('#/r/')) location.hash = '#/';
+}
+
+let blinkTimer = null;
+
+function setFrame(mode) {
+  if (!CUR) return;
+  const f = $('#figure'); if (!f) return;
+  const next = figSrc(CUR.id, mode);
+  if (f.getAttribute('src') !== next) f.setAttribute('src', next);
+}
+
+function startBlink(emp) {
+  stopBlink();
+  const tick = () => {
+    const f = $('#figure');
+    if (!f || !$('#room').classList.contains('on') || CUR !== emp) return;
+    if (!window.__talking && IMGS['f-' + emp.id + '-blink']) {
+      setFrame('blink');
+      setTimeout(() => { if (!window.__talking) setFrame(''); }, 140);
+    }
+    blinkTimer = setTimeout(tick, 2600 + Math.random() * 3200);
+  };
+  blinkTimer = setTimeout(tick, 1200 + Math.random() * 1600);
+}
+
+function stopBlink() {
+  if (blinkTimer) { clearTimeout(blinkTimer); blinkTimer = null; }
+  window.__talking = false;
+}
+
+/* فم الموظفة بيتحرك مع صوتها */
+function driveMouth(a) {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    if (!window.__ac) window.__ac = new C();
+    const ac = window.__ac;
+    if (ac.state === 'suspended') ac.resume();
+    if (!a.__src) {
+      a.__src = ac.createMediaElementSource(a);
+      a.__an = ac.createAnalyser();
+      a.__an.fftSize = 256;
+      a.__src.connect(a.__an);
+      a.__an.connect(ac.destination);
+    }
+    const an = a.__an, buf = new Uint8Array(an.frequencyBinCount);
+    window.__talking = true;
+    let open = false;
+    const loop = () => {
+      const cur = window.__audio;
+      if (!cur || cur !== a || a.paused || a.ended) { window.__talking = false; setFrame(''); return; }
+      an.getByteFrequencyData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i];
+      const want = (sum / buf.length) > 16;
+      if (want !== open) { open = want; setFrame(want ? 'talk' : ''); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  } catch (e) { window.__audioErr = String(e); }
 }
 
 function playGreet(emp) {
@@ -305,7 +371,8 @@ function playGreet(emp) {
     a.volume = 0.9;
     a.setAttribute('playsinline', '');
     window.__audio = a;
-    a.onended = () => setAudioState('idle');
+    a.onended = () => { setAudioState('idle'); window.__talking = false; setFrame(''); };
+    driveMouth(a);
     const p = a.play();
     if (!p || !p.then) { setAudioState('playing'); return; }
     p.then(() => setAudioState('playing'))
@@ -348,7 +415,8 @@ function playReply(key) {
     a.setAttribute('playsinline', '');
     window.__audio = a;
     setAudioState('playing');
-    a.onended = () => setAudioState('idle');
+    a.onended = () => { setAudioState('idle'); window.__talking = false; setFrame(''); };
+    driveMouth(a);
     const p = a.play();
     if (p && p.catch) p.catch(err => { window.__audioErr = String(err); setAudioState('blocked'); });
   } catch (e) { window.__audioErr = String(e); setAudioState('error'); }
@@ -392,6 +460,9 @@ function renderThread(emp) {
         ? ` <button class="msgplay" onclick="playReply('${m.audio}')" aria-label="اسمع الرد">🔊</button>` : ''}
         <span class="t">${fmtTime(m.at)}${m.dir === 'out' ? ' · اتبعتت على واتساب' : ''}</span></div>`).join('');
   }
+  if (TYPING && TYPING.emp === emp.id && Date.now() < TYPING.until) {
+    th.insertAdjacentHTML('beforeend', '<div class="typing"><i></i><i></i><i></i><span>بتكتب…</span></div>');
+  }
   th.scrollTop = th.scrollHeight;
 }
 
@@ -407,7 +478,9 @@ function sendMsg() {
   S.reqs.push({ id: uid(), emp: CUR.id, text, at: now, status: 'new', needsApproval: false });
   save();
   box.value = ''; box.style.height = '46px';
+  TYPING = { emp: CUR.id, until: now + 20000 };
   renderThread(CUR); renderChatMeta(CUR);
+  setTimeout(() => { if (TYPING && Date.now() >= TYPING.until) { TYPING = null; if (CUR) renderThread(CUR); } }, 20500);
   window.open(waLink('طلب لـ ' + CUR.name + ': ' + text), '_blank');
 }
 
@@ -429,6 +502,7 @@ async function pollReplies() {
       if (S.seen.includes(id)) continue;
       S.seen.push(id);
       S.msgs.push({ id: uid(), emp, dir: 'in', text, at, audio: e.audio || null });
+      if (TYPING && TYPING.emp === emp) TYPING = null;
       if (e.status === 'done') {
         S.reqs.filter(r => r.emp === emp && r.status !== 'done').forEach(r => { r.status = 'done'; r.doneAt = at; });
         S.log.push({ id: uid(), emp, text: e.task ? String(e.task) : text, at });
