@@ -79,7 +79,8 @@ input,textarea,select{font:inherit;color:inherit}
   opacity:0;transition:opacity .6s ease}
 .veil.on{opacity:1}
 .figure{
-  position:absolute;left:37%;bottom:45%;width:min(50vw,270px);transform:translate(-50%,24%) scale(.93);
+  position:absolute;left:37%;bottom:46%;height:min(42vh,320px);width:auto;max-width:62vw;
+  transform:translate(-50%,24%) scale(.93);
   opacity:0;transition:transform .62s cubic-bezier(.22,.61,.36,1),opacity .5s ease;
   border-radius:22px 22px 0 0;border:1px solid rgba(211,171,106,.20);border-bottom:0;
   box-shadow:0 -10px 60px -20px rgba(0,0,0,.9);
