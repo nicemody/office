@@ -292,7 +292,8 @@ function playGreet(emp) {
   if (S.muted) return;
   try {
     stopAudio();
-    const a = new Audio('audio/' + emp.id + '.mp3');
+    const src = (window.AUDIO && AUDIO[emp.id]) ? AUDIO[emp.id] : ('audio/' + emp.id + '.mp3');
+    const a = new Audio(src);
     a.volume = 0.9;
     a.play().catch(() => {});
     window.__audio = a;
@@ -370,7 +371,7 @@ async function pollReplies() {
     }
   } catch (e) { /* الشبكة وقعت أو الملف مش موجود — نسيب اللي عنده زي ما هو */ }
 }
-setInterval(pollReplies, 20000);
+setInterval(pollReplies, 8000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollReplies(); });
 window.addEventListener('focus', pollReplies);
 
