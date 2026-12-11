@@ -95,6 +95,7 @@ window.STAFF = [
 
 window.WA = '16508702892';
 
+
 /* المكتب — الحالة والتنقل */
 const LS_KEY = 'mh_office_v1';
 const $ = (s, r = document) => r.querySelector(s);
@@ -223,13 +224,19 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
+
 /* الغرفة: الدخول، الوقوف، المحادثة */
 const STILL = new URLSearchParams(location.search).has('still');
 let CUR = null;      // الموظفة الحالية
 let roomTimer = null;
 
 function openRoom(roomId) {
-  const room = ROOM(roomId); if (!room) return;
+  let room = ROOM(roomId);
+  if (!room) {                       // رابط بالموظفة بدل الغرفة
+    const s = EMP(roomId);
+    if (s && s.desk) { const rid = Object.keys(s.desk)[0]; room = ROOM(rid); roomId = rid; }
+  }
+  if (!room) return;
   const people = STAFF.filter(s => s.desk[roomId]);
   const emp = people.find(p => !p.me) || people[0];
   if (!emp) return;
@@ -257,8 +264,7 @@ function openRoom(roomId) {
   $('#rvName').textContent = emp.name;
   $('#rvRole').textContent = emp.title + ' · ' + room.name;
   $('#bubble').textContent = emp.greet;
-  $('#muteBtn').textContent = S.muted ? '🔇' : '🔊';
-  $('#muteBtn').classList.toggle('off', S.muted);
+  setAudioState('idle');
   $('#input').placeholder = 'اكتب طلبك لـ ' + emp.name + '…';
 
   const step = (fn, ms) => STILL ? fn() : setTimeout(fn, ms);
@@ -289,16 +295,65 @@ function closeRoom(fromRoute) {
 }
 
 function playGreet(emp) {
-  if (S.muted) return;
+  if (!emp) return;
+  if (S.muted) { setAudioState('muted'); return; }
+  const src = window.AUDIO && AUDIO[emp.id];
+  if (!src) { window.__audioErr = 'no audio for ' + emp.id; setAudioState('missing'); return; }
   try {
     stopAudio();
-    const src = (window.AUDIO && AUDIO[emp.id]) ? AUDIO[emp.id] : ('audio/' + emp.id + '.mp3');
     const a = new Audio(src);
     a.volume = 0.9;
-    a.play().catch(() => {});
+    a.setAttribute('playsinline', '');
     window.__audio = a;
+    a.onended = () => setAudioState('idle');
+    const p = a.play();
+    if (!p || !p.then) { setAudioState('playing'); return; }
+    p.then(() => setAudioState('playing'))
+     .catch(err => { window.__audioErr = String(err); setAudioState('blocked'); });
+  } catch (e) {
+    window.__audioErr = String(e);
+    setAudioState('error');
+  }
+}
+
+const SPK = {
+  idle:    ['🔊', 'اسمعني'],
+  playing: ['🔊', 'بتتكلم…'],
+  blocked: ['🔈', 'دوس للصوت'],
+  muted:   ['🔇', 'الصوت مقفول'],
+  missing: ['⚠️', 'مفيش ملف صوت'],
+  error:   ['⚠️', 'الصوت وقع']
+};
+
+function setAudioState(st) {
+  window.__audioState = st;
+  const b = $('#spkBtn'), l = $('#spkLbl'), m = $('#muteBtn');
+  if (m) { m.textContent = S.muted ? '🔇' : '🔊'; m.classList.toggle('off', !!S.muted); }
+  if (!b) return;
+  const pair = SPK[S.muted ? 'muted' : st] || SPK.idle;
+  b.textContent = pair[0];
+  if (l) l.textContent = pair[1];
+  b.classList.toggle('playing', st === 'playing' && !S.muted);
+  b.classList.toggle('blocked', !S.muted && (st === 'blocked' || st === 'missing' || st === 'error'));
+}
+
+function speakNow() {
+  unlockAudio();
+  if (CUR) playGreet(CUR);
+}
+
+function unlockAudio() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    if (!window.__ac) window.__ac = new C();
+    if (window.__ac.state === 'suspended') window.__ac.resume();
+    const b = window.__ac.createBuffer(1, 1, 22050);
+    const sr = window.__ac.createBufferSource();
+    sr.buffer = b; sr.connect(window.__ac.destination); sr.start(0);
   } catch (e) {}
 }
+
 function stopAudio() { try { if (window.__audio) { window.__audio.pause(); window.__audio = null; } } catch (e) {} }
 
 function renderChatMeta(emp) {
@@ -374,6 +429,7 @@ async function pollReplies() {
 setInterval(pollReplies, 8000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollReplies(); });
 window.addEventListener('focus', pollReplies);
+
 
 /* الطلبات والإدارة */
 const COLS = [
@@ -532,14 +588,20 @@ function importData() {
   inp.click();
 }
 
+
 /* تشغيل */
 function boot() {
+  try { S.muted = sessionStorage.getItem('muted') === '1'; } catch (e) { S.muted = false; }
+  const prime = () => { unlockAudio(); document.removeEventListener('pointerdown', prime); document.removeEventListener('touchstart', prime); };
+  document.addEventListener('pointerdown', prime, { once: true });
+  document.addEventListener('touchstart', prime, { once: true });
   const oi = document.getElementById('officeImg'); if (oi) oi.src = officeSrc();
   if (new URLSearchParams(location.search).has('still')) document.body.classList.add('still');
   $('#backBtn').addEventListener('click', () => closeRoom(false));
+  const spk = $('#spkBtn'); if (spk) spk.addEventListener('click', speakNow);
   $('#sendBtn').addEventListener('click', sendMsg);
   $('#muteBtn').addEventListener('click', () => {
-    S.muted = !S.muted; save();
+    S.muted = !S.muted; try { sessionStorage.setItem('muted', S.muted ? '1' : '0'); } catch (e) {}
     $('#muteBtn').textContent = S.muted ? '🔇' : '🔊';
     $('#muteBtn').classList.toggle('off', S.muted);
     if (S.muted) stopAudio();
