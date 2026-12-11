@@ -119,9 +119,9 @@ input,textarea,select{font:inherit;color:inherit}
 .msg.in{align-self:flex-end;background:var(--card);border:1px solid var(--line);border-end-end-radius:5px}
 .msg .t{display:block;font-size:10.5px;color:var(--dim);margin-top:4px}
 .empty{color:var(--dim);font-size:13.5px;text-align:center;padding:26px 18px;line-height:1.9}
-.composer{display:flex;gap:8px;align-items:flex-end;padding-top:8px;border-top:1px solid var(--line)}
+.composer{display:flex;gap:8px;align-items:flex-end;padding-top:8px;border-top:1px solid var(--line);min-width:0}
 .composer textarea{
-  flex:1;resize:none;height:46px;max-height:120px;background:var(--card);border:1px solid var(--line);
+  flex:1;min-width:0;resize:none;height:46px;max-height:120px;background:var(--card);border:1px solid var(--line);
   border-radius:14px;padding:11px 14px;color:var(--text);outline:none;font-size:14.5px}
 .composer textarea:focus{border-color:var(--line2)}
 .send{min-width:78px;height:46px;border-radius:14px;background:linear-gradient(180deg,var(--gold2),var(--gold));
