@@ -337,6 +337,23 @@ function setAudioState(st) {
   b.classList.toggle('blocked', !S.muted && (st === 'blocked' || st === 'missing' || st === 'error'));
 }
 
+function playReply(key) {
+  if (S.muted) { setAudioState('muted'); return; }
+  const src = window.AUDIO && AUDIO[key];
+  if (!src) { window.__audioErr = 'no audio for ' + key; return; }
+  try {
+    stopAudio();
+    const a = new Audio(src);
+    a.volume = 0.9;
+    a.setAttribute('playsinline', '');
+    window.__audio = a;
+    setAudioState('playing');
+    a.onended = () => setAudioState('idle');
+    const p = a.play();
+    if (p && p.catch) p.catch(err => { window.__audioErr = String(err); setAudioState('blocked'); });
+  } catch (e) { window.__audioErr = String(e); setAudioState('error'); }
+}
+
 function speakNow() {
   unlockAudio();
   if (CUR) playGreet(CUR);
@@ -371,7 +388,8 @@ function renderThread(emp) {
       : 'مفيش كلام لسه. اكتب طلبك تحت، وهيوصلك الرد هنا أول ما يخلص.'}</div>`;
   } else {
     th.innerHTML = msgs.map(m => `
-      <div class="msg ${m.dir === 'out' ? 'out' : 'in'}">${esc(m.text)}
+      <div class="msg ${m.dir === 'out' ? 'out' : 'in'}">${esc(m.text)}${m.audio
+        ? ` <button class="msgplay" onclick="playReply('${m.audio}')" aria-label="اسمع الرد">🔊</button>` : ''}
         <span class="t">${fmtTime(m.at)}${m.dir === 'out' ? ' · اتبعتت على واتساب' : ''}</span></div>`).join('');
   }
   th.scrollTop = th.scrollHeight;
@@ -410,7 +428,7 @@ async function pollReplies() {
       if (!id || !text || !EMP(emp) || isNaN(at)) continue;
       if (S.seen.includes(id)) continue;
       S.seen.push(id);
-      S.msgs.push({ id: uid(), emp, dir: 'in', text, at });
+      S.msgs.push({ id: uid(), emp, dir: 'in', text, at, audio: e.audio || null });
       if (e.status === 'done') {
         S.reqs.filter(r => r.emp === emp && r.status !== 'done').forEach(r => { r.status = 'done'; r.doneAt = at; });
         S.log.push({ id: uid(), emp, text: e.task ? String(e.task) : text, at });
@@ -422,6 +440,8 @@ async function pollReplies() {
     }
     if (changed) {
       save();
+      const fresh = S.msgs[S.msgs.length - 1];
+      if (fresh && fresh.audio) playReply(fresh.audio);
       if (CUR && $('#room').classList.contains('on')) { renderThread(CUR); renderChatMeta(CUR); }
     }
   } catch (e) { /* الشبكة وقعت أو الملف مش موجود — نسيب اللي عنده زي ما هو */ }
