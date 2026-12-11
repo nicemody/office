@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0d0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>مكتب مستر محمود</title>
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="view" class="app"></main>
+<nav id="tabs" class="tabbar"></nav>
+
+<section id="room" class="roomview" aria-hidden="true">
+  <div class="stage">
+    <img class="office" id="officeImg" alt="">
+    <div class="veil" id="veil"></div>
+    <img class="figure" id="figure" src="" alt="">
+    <div class="bubble" id="bubble"></div>
+  </div>
+  <div class="rvtop">
+    <button class="bk" id="backBtn" aria-label="رجوع">←</button>
+    <div><div class="nm" id="rvName"></div><div class="rl" id="rvRole"></div></div>
+    <button class="mute" id="muteBtn" aria-label="الصوت">🔊</button>
+  </div>
+  <div class="chat" id="chatPanel">
+    <div class="meta" id="chatMeta"></div>
+    <div class="thread" id="thread"></div>
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="اكتب طلبك هنا…"></textarea>
+      <button class="send" id="sendBtn">ابعت</button>
+    </div>
+  </div>
+</section>
+
+<div id="sheet" class="sheet"><div class="in" id="sheetIn"></div></div>
+
+
+
+
+
+
+<script src="images.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
