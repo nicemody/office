@@ -210,3 +210,12 @@ input,textarea{font:inherit;color:inherit}
 .wabtn:active{transform:scale(.98)}
 .watag{font-style:normal;font-size:9.5px;color:var(--gold);border:1px solid var(--line2);
   border-radius:8px;padding:1px 6px;margin-inline-start:6px;vertical-align:middle}
+
+/* ===== حيطة الفريق ===== */
+.wall{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;margin:2px 0 10px}
+.wchip{background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:7px;
+  color:inherit;font:inherit;cursor:pointer;transition:transform .15s}
+.wchip:active{transform:scale(.94)}
+.wchip .face,.wchip .seal{box-shadow:0 0 0 1px rgba(211,171,106,.22),0 6px 14px rgba(0,0,0,.35)}
+.wnm{font-size:11.5px;line-height:1.2;color:var(--muted);text-align:center;max-width:76px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
