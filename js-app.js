@@ -62,9 +62,31 @@ function seal(emp, size, iconOverride) {
       stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${icon}"/></svg>
   </span>`;
 }
+function photoSrc(key) {
+  if (window.PHOTOS && PHOTOS[key]) return PHOTOS[key];
+  return 'photos/' + key + '.jpg';
+}
 function face(emp, size) {
-  if (emp.photo && IMGS['p-' + emp.photo]) return `<img class="face" style="width:${size}px;height:${size}px" src="${IMGS['p-' + emp.photo]}" alt="${emp.name}">`;
+  if (emp.photo) {
+    return `<img class="face" style="width:${size}px;height:${size}px" src="${photoSrc(emp.photo)}" alt="${emp.name}" loading="lazy"
+      onerror="faceFallback(this,'${emp.id}',${size})">`;
+  }
   return seal(emp, size, PERSON_ICON);
+}
+/* لو صورة الموظف مش موجودة، بنرجع للشارة بدل ما تظهر صورة مكسورة */
+function faceFallback(img, id, size) {
+  const e = EMP(id); if (!e) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = seal(e, size, PERSON_ICON);
+  img.replaceWith(tmp.firstElementChild);
+}
+function fullFallback(img, id) {
+  const e = EMP(id); if (!e) return;
+  const chip = photoSrc(e.photo);
+  if (!img.dataset.tried) { img.dataset.tried = '1'; img.src = chip; return; }
+  const tmp = document.createElement('div');
+  tmp.innerHTML = seal(e, 132, PERSON_ICON);
+  img.replaceWith(tmp.firstElementChild);
 }
 
 /* ---------- وقت ---------- */
@@ -110,7 +132,13 @@ function renderHome() {
     ${heroHTML()}
     <div class="sectiontitle">المكاتب</div>
     <div class="ogrid">${offices}</div>
-    <div class="note">اضغط على أي مكتب تدخله، أو على أي وش تفتح صفحته.</div>`;
+    <div class="sectiontitle">الفريق</div>
+    <div class="wall">${STAFF.map(s => `
+      <button class="wchip" onclick="go('#/e/${s.id}')" aria-label="${s.name}">
+        ${face(s, 62)}
+        <span class="wnm">${s.name.replace('مستر ', '')}</span>
+      </button>`).join('')}</div>
+    <div class="note">اضغط على أي مكتب تدخله، أو على أي وش تفتح صفحته وتتكلم معاه بالصوت.</div>`;
   renderTabs('home');
 }
 
@@ -179,7 +207,7 @@ function renderEmployee(id) {
     </div>
 
     <div class="stage">
-      <div class="avatar" id="avatar">${emp.photo && IMGS['s-' + emp.photo] ? `<img src="${IMGS['s-' + emp.photo]}" alt="${emp.name}">` : face(emp, 132)}</div>
+      <div class="avatar" id="avatar">${emp.photo ? `<img src="${photoSrc(emp.photo)}" alt="${emp.name}" onerror="faceFallback(this,'${emp.id}',132)">` : face(emp, 132)}</div>
       <div class="micwrap">
         <button class="mic" id="micBtn" aria-label="اتكلم">
           <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
